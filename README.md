@@ -1,7 +1,9 @@
 # Today
 
-A minimalist workout and daily habits checklist for iPhone. One page, no account, works offline.
+A workout and daily habits app for iPhone. No account, works offline, everything stays on the phone.
 
-Open the page in Safari, tap Share, then Add to Home Screen. Ticks are saved only on the phone.
+- **Today:** tap a tile when a habit is done. Press Start for a guided workout, minute by minute.
+- **Weights:** set your first weight; after each session with every rep done, the next one goes up. Every fourth week is lighter.
+- **Progress:** twelve weeks of dots, and check-ins at the start, day 60 and day 90.
 
-To change the plan or habits, edit `PLAN` and `HABITS` in `index.html`.
+Open the page in Safari, tap Share, then Add to Home Screen. To change the plan or habits, edit the top of `app.js`.
