@@ -4,28 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Today</title>
-<meta name="theme-color" content="#D3F96A">
+<meta name="theme-color" content="#1F1D1D">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Today">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="format-detection" content="telephone=no">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..500&amp;display=swap" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600&amp;family=Quantico:wght@700&amp;family=Share+Tech+Mono&amp;display=swap" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main id="home">
-  <header><h1 id="date"></h1><p id="weekday"></p></header>
+  <header><h1 id="date"></h1><p id="weekday"></p><span id="score" aria-label="Habits done"></span></header>
   <nav id="week" aria-label="This week"></nav>
   <section id="panel" aria-label="Workout"></section>
-  <section id="habits" aria-label="Habits"></section>
+  <div class="list"><section id="habits" aria-label="Habits"></section><button id="standard" onclick="standard()">Set your standard</button></div>
 </main>
 <main id="progress" hidden>
-  <header><h1 id="weekNo"></h1><p>of 12 weeks</p></header>
+  <header><h1>Week <span id="weekNo"></span></h1><p>of 12</p></header>
   <div id="grid" aria-label="Every day so far"></div>
   <p class="legend"><span><i class="w"></i>Workout</span><span><i class="h"></i>Habits</span><span><i class="b"></i>Both</span></p>
   <section id="stats"></section>
@@ -36,10 +36,11 @@
 <div id="run" hidden role="dialog" aria-label="Guided workout">
   <div id="level"></div>
   <div class="top"><button onclick="Run.close()" aria-label="Close"><svg><use href="#i-x"/></svg></button><span id="rounds"></span><span id="total"></span></div>
-  <div class="mid"><p id="phase"></p><p id="big"></p><p id="move"></p><p id="extra"></p></div>
+  <div id="board" class="board"><div class="clockline"><b id="left"></b><span id="say"></span></div><div id="rows"></div></div>
+  <div class="mid" id="mid"><p id="phase"></p><p id="big"></p><p id="move"></p><p id="extra"></p></div>
   <button id="tap" onclick="Run.count()">+1 round</button>
   <p id="next"></p>
-  <div class="bar"><button onclick="Run.go(-1)" aria-label="Back"><svg><use href="#i-back"/></svg></button><button id="play" onclick="Run.toggle()"></button><button onclick="Run.go(1)" aria-label="Skip"><svg><use href="#i-skip"/></svg></button></div>
+  <div class="bar"><button onclick="Run.go(-1)" aria-label="Back"><svg><use href="#i-back"/></svg></button><button id="play" onclick="Run.toggle()"></button><button onclick="Run.go(1)" aria-label="Skip"><svg><use href="#i-skip"/></svg></button><button id="flip" onclick="Run.view(Run.big ? 'list' : 'big')"></button></div>
 </div>
 <dialog id="sheet" onclick="event.target === this && this.close()"></dialog>
 
@@ -49,18 +50,12 @@
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
+  <symbol id="i-rows" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-timer" viewBox="0 0 24 24"><circle cx="12" cy="13.500" r="7.500"/><path d="M12 9.500v4h3M9.500 2.500h5"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M18 6l-8 6 8 6zM6 6v12"/></symbol>
   <symbol id="i-skip" viewBox="0 0 24 24"><path d="M6 6l8 6-8 6zM18 6v12"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5l11 7-11 7z"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12" stroke-width="3.4"/></symbol>
-  <symbol id="i-early" viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><path d="M12 9.500V13l2.500 1.500M4 6l3-2.500M20 6l-3-2.500"/></symbol>
-  <symbol id="i-top" viewBox="0 0 24 24"><path d="M4 6l1.300 1.300L8 4.700M4 12.500l1.300 1.300L8 11.200M4 19l1.300 1.300L8 17.700M12 6h8M12 12.500h8M12 19h8"/></symbol>
-  <symbol id="i-read" viewBox="0 0 24 24"><path d="M12 7c-2-1.7-4.700-2-8-2v13c3.300 0 6 .3 8 2 2-1.700 4.700-2 8-2V5c-3.300 0-6 .3-8 2zm0 0v13"/></symbol>
-  <symbol id="i-clean" viewBox="0 0 24 24"><path d="M5 19C4 10 9 5 20 4c0 11-5 16-13 14M5 21c1-5 4-8 8-10"/></symbol>
-  <symbol id="i-water" viewBox="0 0 24 24"><path d="M12 3c4 5 6.500 8 6.500 11.500a6.500 6.500 0 01-13 0C5.500 11 8 8 12 3zM9 15a3 3 0 003 3"/></symbol>
-  <symbol id="i-pray" viewBox="0 0 24 24"><path d="M12 2.500c2.500 3 3 4.200 3 5.500a3 3 0 01-6 0c0-1.300.5-2.500 3-5.500zM8 14h8v7H8zM12 11v3M5 21h14"/></symbol>
-  <symbol id="i-grateful" viewBox="0 0 24 24"><path d="M12 20C5 15.500 3 12.500 3 9a4.500 4.500 0 019-1.200A4.500 4.500 0 0121 9c0 3.500-2 6.500-9 11z"/></symbol>
-  <symbol id="i-hopeful" viewBox="0 0 24 24"><path d="M3 18h18M7 18a5 5 0 0110 0M12 5v4M4.500 9.500L7 12M19.500 9.500L17 12"/></symbol>
 </defs></svg>
 <script src="app.js"></script>
 </body>

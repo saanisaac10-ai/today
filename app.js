@@ -10,13 +10,16 @@ const PLAN = {                                                  // a: 5 rounds, 
 const BOX = 4, CINDY = 5, OFF = { 0: 'Open day', 4: 'Rest day' };
 const WARM = ['Arm circles', 'Easy squats', 'Shadow box', 'Hip hinges', 'Shadow box'], COOL = ['Slow breaths', 'Hip stretch', 'Chest stretch', 'Hamstrings', 'Slow breaths'];
 const RAMP = [.6, .8, 1, 1, 1], WORK = [30, 35, 40, 30, 35, 40, 45, 30, 40, 45, 50, 30];
+// Each habit has a clear finish line. The numbers are yours to change in the app, under "Set your standard".
 const HABITS = [['early', 'Up early'], ['top', 'Top 3'], ['clean', 'Eat clean'], ['water', 'Water'], ['read', 'Read'], ['pray', 'Pray'], ['grateful', 'Grateful'], ['hopeful', 'Hopeful']];
+const GOALS = { up: '06:00', food: 'Protein each meal. No sugar.', water: 2.5, read: 20, pray: 5 };
+const ASK = { grateful: 'One thing you’re thankful for', hopeful: 'One thing to look forward to' };
 
-// ---- Saved on this phone. A day: { w: workout, x: { workout: [ticks] }, h: [habits], t: [top three tasks], kg: { lift: weight }, ok: every rep done } ----
+// ---- Saved on this phone. A day: { w: workout, x: { workout: [ticks] }, h: [habits], t: [top three tasks], c: { habit: how many so far }, n: { habit: what you wrote }, kg: { lift: weight }, ok: every rep done } ----
 const $ = id => document.getElementById(id);
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { alert('This could not be saved. Private Browsing may be on.'); } };
-let log = read('today.v1', {}), checks = read('today.checks', {});
+let log = read('today.v1', {}), checks = read('today.checks', {}), goals = { ...GOALS, ...read('today.goals', {}) };
 const save = () => write('today.v1', log);
 
 // ---- Dates. A new day starts at 4 am, a week on Monday. ----
@@ -63,7 +66,34 @@ const entry = () => log[at] ??= { x: {}, h: [] };
 
 function swap(w) { const e = entry(); if (w) e.w = w; else delete e.w; save(); $('sheet').open && $('sheet').close(); draw(); }
 function nudge(lift, by) { const kg = Math.max(0, weightFor(lift, at) + by); (entry().kg ??= {})[lift] = kg; save(); draw(); if ($('sheet').open) moves(workoutFor(at)); }
-function habit(id) { if (id === 'top') return tasks(); const e = entry(); e.h = e.h.includes(id) ? e.h.filter(x => x !== id) : [...e.h, id]; save(); draw(); }
+// Meals and water are counted, Top 3, Grateful and Hopeful are written, the rest are one tap.
+const parts = id => id === 'clean' ? 3 : id === 'water' ? Math.ceil(goals.water / .5) : 0;
+const has = id => !!log[at]?.h?.includes(id);
+const count = id => has(id) ? parts(id) : Math.min(log[at]?.c?.[id] || 0, parts(id));
+function mark(id, on) { const e = entry(); e.h = e.h.filter(x => x !== id).concat(on ? [id] : []); save(); draw(); }
+function step(id, by) { const n = Math.max(0, count(id) + by), e = entry(); (e.c ??= {})[id] = Math.min(n, parts(id)); mark(id, n >= parts(id)); }
+function habit(id) {
+  if (id === 'top') return tasks();
+  if (ASK[id]) return note(id);
+  if (parts(id)) return step(id, has(id) ? -1 : 1);
+  mark(id, !has(id));
+}
+function note(id) {
+  sheet(`<h2>${ASK[id]}</h2><div class="task"><input id="note" maxlength="90" enterkeyhint="done" aria-label="${ASK[id]}" onkeydown="event.key === 'Enter' && wrote('${id}')"></div><div class="act"><button class="start" onclick="wrote('${id}')">Done</button></div>`);
+  $('note').value = log[at]?.n?.[id] || ''; $('note').focus();
+}
+function wrote(id) { const v = $('note').value.trim(); (entry().n ??= {})[id] = v; $('sheet').close(); mark(id, !!v); }
+function standard() {
+  const row = (k, l, type, unit) => `<label class="goal"><span>${l}</span><input ${type} data-k="${k}" onchange="goal(this)">${unit ? `<i>${unit}</i>` : ''}</label>`, num = 'inputmode="decimal"';
+  sheet(`<h2>Your standard</h2>${row('up', 'Up by', 'type="time"')}${row('water', 'Water', num, 'litres')}${row('read', 'Read', num, 'min')}${row('pray', 'Pray', num, 'min')}${row('food', 'Food', 'maxlength="44"')}<div class="act"><button class="start" onclick="$('sheet').close()">Done</button></div>`);
+  document.querySelectorAll('.goal input').forEach(el => el.value = goals[el.dataset.k]);
+}
+function goal(el) {
+  const k = el.dataset.k, v = el.value.trim(), n = parseFloat(v.replace(',', '.')), max = k === 'water' ? 5 : 180, words = k === 'up' || k === 'food';
+  if (words ? v : n > 0) { const was = count('water'); goals[k] = words ? v : k === 'water' ? Math.min(max, Math.max(.5, Math.round(n * 2) / 2)) : Math.min(max, Math.round(n) || 1);
+    if (k === 'water' && log[at]) { (log[at].c ??= {}).water = was; log[at].h = log[at].h.filter(x => x !== 'water').concat(was >= parts('water') ? ['water'] : []); save(); } }
+  el.value = goals[k]; write('today.goals', goals); draw();
+}
 // Top 3: write the tasks, tick them off. The tile fills by itself when every task written is done.
 function tasks() {
   const t = log[at]?.t || [];
@@ -106,28 +136,56 @@ function panel() {
   if (!p) { const m = missed(at); return `<div class="title"><span>${OFF[dateOf(at).getDay()]}</span></div>${m ? `<div class="act"><button class="start quiet" onclick="swap(${m})">Make up ${PLAN[m].name}</button></div>` : ''}`; }
   const saved = read('today.run', 0), resume = saved && saved.k === at && saved.w === w, go = (t, quiet) => `<button class="start ${quiet ? 'quiet' : ''}" onclick="Run.start(${w})">${resume ? 'Resume' : t}</button>`;
   const check = `<button class="done" aria-pressed="${!!done}" aria-label="Workout done" onclick="toggleDone(${w})">${icon('check')}</button>`;
-  if (w === BOX) return `<div class="title"><span>Boxing</span><small>Week ${weekFor(at)}</small></div><div class="act">${check}${done ? '<div class="start quiet mid1">Done</div>' : go('No class? Start bag', true)}</div>`;
-  if (w === CINDY) return `<div class="title"><span>Cindy test</span><small>30 min</small></div><div class="act">${check}${done ? `<button class="start quiet" onclick="show('progress')">${checks[point(at)]?.cindy || 0} rounds</button>` : go('Start')}</div>`;
-  return `<button class="title" onclick="moves(${w})" aria-label="${p.name}, see the moves"><span>${p.name}${icon('list')}</span><small>${easy(at) ? 'Easy week' : 'Week ' + weekFor(at)}</small></button>`
+  const title = (n, t) => `<button class="title" onclick="moves(${w})" aria-label="${n}, see the whole workout"><span>${n}${icon('list')}</span><small>${t}</small></button>`;
+  if (w === BOX) return `${title('Boxing', 'Class or sparring')}<div class="act">${check}${done ? '<div class="start quiet mid1">Done</div>' : go('No class? Start bag', true)}</div>`;
+  if (w === CINDY) return `${title('Cindy test', '30 min')}<div class="act">${check}${done ? `<button class="start quiet" onclick="show('progress')">${checks[point(at)]?.cindy || 0} rounds</button>` : go('Start')}</div>`;
+  return title(p.name, `${easy(at) ? 'Easy week' : 'Week ' + weekFor(at)}, 40 min`)
     + lifts(w).map(l => lift(l, !done && !known(l, at))).join('')
     + `<div class="act">${check}${done ? `<button class="start quiet" onclick="moves(${w})">Done</button>` : go('Start')}</div>`;
 }
 // The first weight is yours to set. After that the app does it, and you can still correct it from the list of moves.
 const lift = (l, set) => `<div class="lift ${set ? '' : 'set'}"><span>${LIFTS[l][0]}</span><div>${set ? `<button onclick="nudge('${l}', -2.5)" aria-label="Less weight">−</button>` : ''}<b>${weightFor(l, at)} <i>kg</i></b>${set ? `<button onclick="nudge('${l}', 2.5)" aria-label="More weight">+</button>` : ''}</div></div>`;
+// The whole workout as one list: reps, moves, weights and times. Each row's id matches the steps in script().
+function board(w, k) {
+  const p = PLAN[w], steps = script(w, k), row = (id, n, name, sub) => `<div data-row="${id}"><b>${n}</b><span>${name}${sub ? `<small>${sub}</small>` : ''}</span></div>`;
+  const mins = f => Math.round(steps.filter(x => f(x.at || '')).reduce((a, x) => a + x.s, 0) / 60), head = (t, m) => `<h3><span>${t}</span><span>${m} min</span></h3>`;
+  const loose = (id, t, names) => `${head(t + ', 1 min each', 5)}<div data-row="${id}" class="loose"><span>${names.join(', ')}</span></div>`;
+  let mid;
+  if (w === BOX) mid = head('10 rounds, 1 min rest', mins(a => a[0] === 'a')) + row('a0', '2m', 'Jab, cross, hook', 'Rounds 1, 3, 5, 7, 9') + row('a1', '2m', 'Light and fast', 'Rounds 2, 4, 6, 8, 10');
+  else if (w === CINDY) mid = head('As many rounds as you can', 20) + row('a0', 5, 'Rows a side') + row('a0', 10, 'Push-ups') + row('a0', 15, 'Air squats');
+  else {
+    const secs = WORK[(weekFor(k) - 1) % 12], kg = i => { const all = steps.filter(x => x.at === 'a' + i).map(x => x.kg); return all[0] ? (all[0] === all[4] ? all[0] : `${all[0]}, ${all[1]}, then ${all[4]}`) + ' kg' : ''; };
+    mid = head('5 rounds, 1 min each', 15) + p.a.map((m, i) => row('a' + i, m[1], m[0], kg(i))).join('') + head('Rest', 2)
+      + head(`5 rounds, ${60 - secs}s off, then 1 min`, 14) + p.b.map((n, i) => row('b' + i, secs + 's', n)).join('');
+  }
+  return loose('w', 'Warm-up', WARM) + mid + loose('c', 'Cool-down', COOL);
+}
 function moves(w) {
-  const p = PLAN[w], secs = WORK[(weekFor(at) - 1) % 12], open = did(at) !== w;
-  sheet(`<h2>5 rounds, twice</h2>${p.a.map(m => `<p><b>${m[1]}</b>${m[0]}</p>`).join('')}${p.b.map((n, i) => `<p class="${i ? '' : 'gap'}"><b>${secs}s</b>${n}</p>`).join('')}`
-    + (open ? `<div class="light">${lifts(w).filter(l => known(l, at)).map(l => lift(l, true)).join('')}</div><div class="act"><button class="start quiet" onclick="${log[at]?.w ? 'swap()' : `$('sheet').close(); finish(BOX)`}">${log[at]?.w ? 'Back to plan' : 'I boxed instead'}</button></div>` : ''));
+  const open = did(at) !== w, l = lifts(w).filter(l => known(l, at)), swapped = log[at]?.w;
+  sheet(`<div class="board">${board(w, at)}</div>` + (open ? `<div class="light">${l.map(l => lift(l, true)).join('')}</div>` : '')
+    + (open && (swapped || w !== BOX) ? `<div class="act"><button class="start quiet" onclick="${swapped ? 'swap()' : `$('sheet').close(); finish(BOX)`}">${swapped ? 'Back to plan' : 'I boxed instead'}</button></div>` : ''));
+}
+function line(id) {
+  const e = log[at] || {}, set = (e.t || []).filter(x => x.n), next = set.find(x => !x.d);
+  if (id === 'top') return next ? next.n : set.length ? `${set.length} of ${set.length} finished` : 'Write three. Finish three.';
+  return { early: `Out of bed by ${goals.up.replace(/^0/, '')}`, clean: goals.food, water: `${goals.water} litres, 500 ml at a time`, read: `${goals.read} minutes, no scrolling`, pray: `${goals.pray} minutes, phone away` }[id] || e.n?.[id] || ASK[id];
 }
 function draw() {
   const d = dateOf(at), mon = monday(at);
   $('date').textContent = `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}`;
   $('weekday').textContent = d.toLocaleDateString(undefined, { weekday: 'long' });
-  $('week').innerHTML = [0, 1, 2, 3, 4, 5, 6].map(n => { const k = plus(mon, n); return `<button class="${shade(k)}" ${k === at ? 'aria-current="date"' : ''} ${k > today ? 'disabled' : ''} aria-label="${speak(k)}" onclick="at = '${k}'; draw()">${'MTWTFSS'[n]}</button>`; }).join('');
+  $('score').textContent = `${HABITS.filter(h => has(h[0])).length}/${HABITS.length}`;
+  $('week').innerHTML = [0, 1, 2, 3, 4, 5, 6].map(n => { const k = plus(mon, n); return `<button class="${shade(k)}" ${k === at ? 'aria-current="date"' : ''} ${k > today ? 'disabled' : ''} aria-label="${speak(k)}" onclick="at = '${k}'; draw()">${'MTWTFSS'[n]}${k === at ? '<svg class="ring" viewBox="0 0 60 60" preserveAspectRatio="none"><path pathLength="1" d="M44 9C28 1 5 8 4 29c-1 20 18 27 33 24 17-3 23-19 17-32C49 9 32 4 17 9"/></svg>' : ''}</button>`; }).join('');
   $('panel').innerHTML = panel();
-  document.querySelectorAll('#habits button').forEach(b => b.setAttribute('aria-checked', !!log[at]?.h?.includes(b.dataset.id)));
-  const set = (log[at]?.t || []).filter(x => x.n), left = set.filter(x => !x.d).length;
-  document.querySelector('[data-id=top] span').textContent = left ? `${set.length - left} of ${set.length}` : 'Top 3';
+  $('panel').className = PLAN[workoutFor(at)] ? '' : 'off';
+  const y = plus(at, -1), slipped = at === today && log[y]?.h?.length;                       // a habit missed yesterday is pointed out today
+  HABITS.forEach(([id], i) => {
+    const r = $('habits').children[i], b = r.firstElementChild, on = has(id), n = parts(id), c = count(id), miss = slipped && !on && !log[y].h.includes(id);
+    b.setAttribute('aria-checked', on); r.classList.toggle('miss', !!miss);
+    r.querySelector('small').textContent = line(id);
+    r.querySelector('em').textContent = `0${i + 1}${miss ? ' Missed yesterday' : ''}`;
+    if (n) { r.querySelector('.parts').innerHTML = Array.from({ length: n }, (_, j) => `<i class="${j < c ? 'on' : ''}"></i>`).join(''); r.lastElementChild.hidden = !c; b.setAttribute('aria-label', `${HABITS[i][1]}, ${c} of ${n}, ${line(id)}`); }
+  });
   progress();
 }
 function progress() {
@@ -144,17 +202,17 @@ function check(i, f, el) { const v = parseFloat(el.value.replace(',', '.')); (ch
 
 // ---- The guided workout ----
 function script(w, k) {
-  const list = (names, t) => names.map(n => ({ n, s: 60, t })), out = list(WARM, 'prep');
-  if (w === BOX) for (let r = 0; r < 10; r++) out.push({ n: r % 2 ? 'Light and fast' : 'Jab, cross, hook', s: 120, t: 'work', r, of: 10 }, { n: 'Rest', s: 60, t: 'rest', r, of: 10 });
-  else if (w === CINDY) out.push({ n: '5 rows a side, 10\u00a0push\u2011ups, 15\u00a0squats', s: 1200, t: 'work', count: true });
+  const list = (names, at) => names.map(n => ({ n, s: 60, t: 'prep', at })), out = list(WARM, 'w');
+  if (w === BOX) for (let r = 0; r < 10; r++) out.push({ n: r % 2 ? 'Light and fast' : 'Jab, cross, hook', s: 120, t: 'work', r, of: 10, at: 'a' + r % 2 }, { n: 'Rest', s: 60, t: 'rest', r, of: 10, at: 'a' });
+  else if (w === CINDY) out.push({ n: '5 rows a side, 10\u00a0push\u2011ups, 15\u00a0squats', s: 1200, t: 'work', count: true, at: 'a0' });
   else {
     const p = PLAN[w], secs = WORK[(weekFor(k) - 1) % 12];
-    for (let r = 0; r < 5; r++) p.a.forEach(([n, reps, l], i) => out.push({ n, reps, s: 60, t: 'work', r, of: 5, kg: l && (i ? weightFor(l, k) : plates(weightFor(l, k) * RAMP[r])) }));
+    for (let r = 0; r < 5; r++) p.a.forEach(([n, reps, l], i) => out.push({ n, reps, s: 60, t: 'work', at: 'a' + i, r, of: 5, kg: l && (i ? weightFor(l, k) : plates(weightFor(l, k) * RAMP[r])) }));
     out.push({ n: 'Rest', s: 120, t: 'rest' });
-    for (let r = 0; r < 5; r++) { p.b.forEach(n => out.push({ n, s: secs, t: 'work', r, of: 5 }, { n: 'Rest', s: 60 - secs, t: 'rest', r, of: 5 })); r < 4 && out.push({ n: 'Rest', s: 60, t: 'rest', r, of: 5 }); }
+    for (let r = 0; r < 5; r++) { p.b.forEach((n, i) => out.push({ n, s: secs, t: 'work', at: 'b' + i, r, of: 5 }, { n: 'Rest', s: 60 - secs, t: 'rest', r, of: 5 })); r < 4 && out.push({ n: 'Rest', s: 60, t: 'rest', r, of: 5 }); }
   }
   while (out.at(-1).t === 'rest') out.pop();
-  out.push(...list(COOL, 'prep'));
+  out.push(...list(COOL, 'c'));
   return out.reduce((a, s) => { const l = a.at(-1); l && l.t === 'rest' && s.t === 'rest' ? l.s += s.s : a.push(s); return a; }, []);      // back-to-back rests become one
 }
 const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -164,6 +222,7 @@ const Run = {
     const old = read('today.run', 0), same = old && old.k === at && old.w === w;
     this.w = w; this.k = at; this.list = script(w, at); this.on = true;
     this.i = same ? Math.min(old.i, this.list.length - 1) : 0; this.left = same ? old.left : this.list[this.i].s * 1000; this.rounds = same ? old.rounds : 0;
+    $('rows').innerHTML = board(w, at); this.row = this.dots = null; this.view(read('today.view', 'list'));
     $('run').hidden = false; document.body.style.overflow = 'hidden';
     try { navigator.audioSession && (navigator.audioSession.type = 'transient'); this.audio ??= new (window.AudioContext || webkitAudioContext)(); this.audio.resume(); } catch {}
     this.play();
@@ -190,12 +249,16 @@ const Run = {
     if (by < 0 && this.list[this.i].s * 1000 - this.left > 3000) by = 0;                // first tap restarts this move, next goes back
     this.i = Math.max(0, this.i + by); this.left = this.list[this.i].s * 1000; this.end = Date.now() + this.left; this.heard = 0; this.keep(); this.paint();
   },
+  view(v) { this.big = v === 'big'; write('today.view', v); $('board').hidden = this.big; $('mid').hidden = $('next').hidden = !this.big; $('flip').innerHTML = icon(this.big ? 'rows' : 'timer'); $('flip').setAttribute('aria-label', this.big ? 'Show the whole workout' : 'Show one move at a time'); },
   count() { this.rounds++; this.keep(); this.paint(); },
   paint() {
     const s = this.list[this.i], next = this.list[this.i + 1], secs = Math.max(0, Math.ceil(this.left / 1000)), set = (id, t) => $(id).textContent === t || ($(id).textContent = t);
     $('run').className = s.t; $('level').style.transform = `scaleY(${Math.max(0, this.left) / 1000 / s.s})`;
     $('big').className = s.reps || s.count ? '' : 'clock';
     set('phase', s.reps || s.count ? clock(secs) : ''); set('big', s.count ? String(this.rounds) : s.reps ? String(s.reps) : clock(secs)); set('move', s.n); set('extra', s.kg ? `${s.kg} kg` : '');
+    set('left', clock(secs)); set('say', s.count ? `${this.rounds} rounds` : s.t === 'work' ? `Round ${s.r + 1}\u00a0of\u00a0${s.of}` : s.n);
+    const to = s.t === 'rest' ? this.list.slice(this.i).find(x => x.t !== 'rest') : s, mark = to.at + s.t;                              // in a rest, the row that comes next is outlined
+    if (this.row !== mark) { this.row = mark; document.querySelectorAll('#rows [data-row]').forEach(el => el.className = `${el.classList.contains('loose') ? 'loose' : ''} ${el.dataset.row === to.at ? (s.t === 'rest' ? 'next' : 'now') : ''}`); }
     set('next', next ? `Next: ${next.n}${next.kg ? `, ${next.kg} kg` : ''}` : ''); $('tap').hidden = !s.count;
     set('total', `${Math.ceil((this.left / 1000 + this.list.slice(this.i + 1).reduce((a, x) => a + x.s, 0)) / 60)} min`);
     const r = `${s.of || 0}-${s.r}`; if (this.dots !== r) { this.dots = r; $('rounds').innerHTML = s.of ? Array.from({ length: s.of }, (_, i) => `<i class="${i <= s.r ? 'on' : ''}"></i>`).join('') : ''; }
@@ -203,7 +266,7 @@ const Run = {
     document.querySelector('meta[name=theme-color]').content = getComputedStyle($('run')).getPropertyValue(secs >= s.s ? '--full' : '--pale').trim();
   },
   close() { if (this.playing) this.pause(); this.hide(); draw(); },
-  hide() { this.on = false; $('run').hidden = true; document.body.style.overflow = ''; document.querySelector('meta[name=theme-color]').content = '#D3F96A'; },
+  hide() { this.on = false; $('run').hidden = true; document.body.style.overflow = ''; document.querySelector('meta[name=theme-color]').content = '#1F1D1D'; },
   finish() {
     this.playing && this.pause(); this.beep(990, .9); this.hide(); localStorage.removeItem('today.run'); at = this.k;
     if (this.w === CINDY) { (checks[point(at)] ??= {}).cindy = this.rounds || undefined; write('today.checks', checks); }
@@ -211,7 +274,7 @@ const Run = {
   }
 };
 
-$('habits').innerHTML = HABITS.map(([id, n]) => `<button role="checkbox" data-id="${id}" onclick="habit('${id}')">${icon(id)}<span>${n}</span></button>`).join('');
+$('habits').innerHTML = HABITS.map(([id, n]) => `<div class="row"><button role="checkbox" data-id="${id}" onclick="habit('${id}')"><span class="box">${icon('check')}</span><span class="txt"><em></em><b>${n}</b><small></small>${parts(id) ? '<span class="parts"></span>' : ''}</span></button>${parts(id) ? `<button class="less" aria-label="One less, ${n}" onclick="step('${id}', -1)">−</button>` : ''}</div>`).join('');
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => show(b.dataset.tab));
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { if (Run.playing) { Run.left = Run.end - Date.now(); Run.keep(); } return; }

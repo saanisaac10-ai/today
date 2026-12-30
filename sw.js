@@ -1,11 +1,11 @@
-// Works without a connection: newest version when online, saved copy when not. The font is saved too.
-const CACHE = 'today-5', FILES = ['./', 'style.css', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
-const FONT = 'https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400..500&display=swap';
+// Works without a connection: newest version when online, saved copy when not. The fonts are saved too.
+const CACHE = 'today-6', FILES = ['./', 'style.css', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+const FONT = 'https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600&family=Quantico:wght@700&family=Share+Tech+Mono&display=swap';
 async function font(c) {
   const r = await fetch(FONT); if (!r.ok) return;
   await c.put(FONT, r.clone());
-  const latin = (await r.text()).split('/* latin */')[1]?.match(/url\((https:[^)]+)\)/)?.[1];
-  if (latin) await c.add(latin);
+  const all = (await r.text()).split('/* latin */').slice(1).map(t => t.match(/url\((https:[^)]+)\)/)?.[1]).filter(Boolean);
+  await Promise.all(all.map(u => c.add(u)));
 }
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(async c => { await c.addAll(FILES); await font(c).catch(() => {}); }).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('today-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
