@@ -1,5 +1,5 @@
 // Works without a connection: newest version when online, saved copy when not. The fonts are saved too.
-const CACHE = 'today-6', FILES = ['./', 'style.css', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
+const CACHE = 'today-7', FILES = ['./', 'style.css', 'app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-512.png'];
 const FONT = 'https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600&family=Quantico:wght@700&family=Share+Tech+Mono&display=swap';
 async function font(c) {
   const r = await fetch(FONT); if (!r.ok) return;

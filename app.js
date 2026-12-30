@@ -11,15 +11,16 @@ const BOX = 4, CINDY = 5, OFF = { 0: 'Open day', 4: 'Rest day' };
 const WARM = ['Arm circles', 'Easy squats', 'Shadow box', 'Hip hinges', 'Shadow box'], COOL = ['Slow breaths', 'Hip stretch', 'Chest stretch', 'Hamstrings', 'Slow breaths'];
 const RAMP = [.6, .8, 1, 1, 1], WORK = [30, 35, 40, 30, 35, 40, 45, 30, 40, 45, 50, 30];
 // Each habit has a clear finish line. The numbers are yours to change in the app, under "Set your standard".
-const HABITS = [['early', 'Up early'], ['top', 'Top 3'], ['clean', 'Eat clean'], ['water', 'Water'], ['read', 'Read'], ['pray', 'Pray'], ['grateful', 'Grateful'], ['hopeful', 'Hopeful']];
-const GOALS = { up: '06:00', food: 'Protein each meal. No sugar.', water: 2.5, read: 20, pray: 5 };
-const ASK = { grateful: 'One thing you’re thankful for', hopeful: 'One thing to look forward to' };
+const HABITS = [['early', 'Up early'], ['pray', 'Pray & Bible'], ['work', 'Focus & work hard'], ['clean', 'Eat clean'], ['water', 'Water'], ['read', 'Read Folio'], ['scroll', 'No doomscrolling']];
+const BEFORE = ['early', 'top', 'clean', 'water', 'read', 'pray', 'grateful', 'hopeful'];      // the eight until 30 December 2026: full days from then stay full
+const GOALS = { up: '06:00', work: 3, food: 'Protein each meal. No sugar.', water: 4, pray: 5 };
 
-// ---- Saved on this phone. A day: { w: workout, x: { workout: [ticks] }, h: [habits], t: [top three tasks], c: { habit: how many so far }, n: { habit: what you wrote }, kg: { lift: weight }, ok: every rep done } ----
+// ---- Saved on this phone. A day: { w: workout, x: { workout: [ticks] }, h: [habits], c: { habit: how many so far }, kg: { lift: weight }, ok: every rep done } ----
 const $ = id => document.getElementById(id);
 const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { alert('This could not be saved. Private Browsing may be on.'); } };
 let log = read('today.v1', {}), checks = read('today.checks', {}), goals = { ...GOALS, ...read('today.goals', {}) };
+if (!read('today.goals', {}).work) goals.water = GOALS.water;                               // targets saved before 4 litres became the standard
 const save = () => write('today.v1', log);
 
 // ---- Dates. A new day starts at 4 am, a week on Monday. ----
@@ -33,7 +34,8 @@ let today = now(), at = today;
 
 // ---- The logic ----
 const did = k => { const e = log[k]; return e && Object.keys(e.x || {}).find(w => e.x[w].length) | 0; };        // which workout was done, or 0
-const habitsDone = k => (log[k]?.h?.length || 0) === HABITS.length;
+const ticked = k => HABITS.filter(h => log[k]?.h?.includes(h[0])).length;
+const habitsDone = k => ticked(k) === HABITS.length || BEFORE.every(id => log[k]?.h?.includes(id));
 const first = () => Object.keys(log).filter(did).sort()[0];
 const weekFor = k => { const f = first(); return f && f < k ? days(monday(f), monday(k)) / 7 + 1 : 1; };
 const easy = k => weekFor(k) % 4 === 0;                         // every fourth week is lighter
@@ -66,47 +68,28 @@ const entry = () => log[at] ??= { x: {}, h: [] };
 
 function swap(w) { const e = entry(); if (w) e.w = w; else delete e.w; save(); $('sheet').open && $('sheet').close(); draw(); }
 function nudge(lift, by) { const kg = Math.max(0, weightFor(lift, at) + by); (entry().kg ??= {})[lift] = kg; save(); draw(); if ($('sheet').open) moves(workoutFor(at)); }
-// Meals and water are counted, Top 3, Grateful and Hopeful are written, the rest are one tap.
-const parts = id => id === 'clean' ? 3 : id === 'water' ? Math.ceil(goals.water / .5) : 0;
+// Prayer and Bible, focus blocks, meals and water are counted, the rest are one tap.
+const parts = id => id === 'pray' ? 2 : id === 'clean' ? 3 : id === 'work' ? goals.work : id === 'water' ? Math.ceil(goals.water / .5) : 0;
 const has = id => !!log[at]?.h?.includes(id);
 const count = id => has(id) ? parts(id) : Math.min(log[at]?.c?.[id] || 0, parts(id));
 function mark(id, on) { const e = entry(); e.h = e.h.filter(x => x !== id).concat(on ? [id] : []); save(); draw(); }
 function step(id, by) { const n = Math.max(0, count(id) + by), e = entry(); (e.c ??= {})[id] = Math.min(n, parts(id)); mark(id, n >= parts(id)); }
 function habit(id) {
-  if (id === 'top') return tasks();
-  if (ASK[id]) return note(id);
   if (parts(id)) return step(id, has(id) ? -1 : 1);
   mark(id, !has(id));
 }
-function note(id) {
-  sheet(`<h2>${ASK[id]}</h2><div class="task"><input id="note" maxlength="90" enterkeyhint="done" aria-label="${ASK[id]}" onkeydown="event.key === 'Enter' && wrote('${id}')"></div><div class="act"><button class="start" onclick="wrote('${id}')">Done</button></div>`);
-  $('note').value = log[at]?.n?.[id] || ''; $('note').focus();
-}
-function wrote(id) { const v = $('note').value.trim(); (entry().n ??= {})[id] = v; $('sheet').close(); mark(id, !!v); }
 function standard() {
   const row = (k, l, type, unit) => `<label class="goal"><span>${l}</span><input ${type} data-k="${k}" onchange="goal(this)">${unit ? `<i>${unit}</i>` : ''}</label>`, num = 'inputmode="decimal"';
-  sheet(`<h2>Your standard</h2>${row('up', 'Up by', 'type="time"')}${row('water', 'Water', num, 'litres')}${row('read', 'Read', num, 'min')}${row('pray', 'Pray', num, 'min')}${row('food', 'Food', 'maxlength="44"')}<div class="act"><button class="start" onclick="$('sheet').close()">Done</button></div>`);
+  sheet(`<h2>Your standard</h2>${row('up', 'Up by', 'type="time"')}${row('work', 'Work', num, 'blocks')}${row('water', 'Water', num, 'litres')}${row('pray', 'Pray', num, 'min')}${row('food', 'Food', 'maxlength="44"')}<div class="act"><button class="start" onclick="$('sheet').close()">Done</button></div>`);
   document.querySelectorAll('.goal input').forEach(el => el.value = goals[el.dataset.k]);
 }
 function goal(el) {
-  const k = el.dataset.k, v = el.value.trim(), n = parseFloat(v.replace(',', '.')), max = k === 'water' ? 5 : 180, words = k === 'up' || k === 'food';
-  if (words ? v : n > 0) { const was = count('water'); goals[k] = words ? v : k === 'water' ? Math.min(max, Math.max(.5, Math.round(n * 2) / 2)) : Math.min(max, Math.round(n) || 1);
-    if (k === 'water' && log[at]) { (log[at].c ??= {}).water = was; log[at].h = log[at].h.filter(x => x !== 'water').concat(was >= parts('water') ? ['water'] : []); save(); } }
+  const k = el.dataset.k, v = el.value.trim(), n = parseFloat(v.replace(',', '.')), max = k === 'water' ? 5 : k === 'work' ? 8 : 180, words = k === 'up' || k === 'food';
+  if (words ? v : n > 0) {
+    const was = count(k); goals[k] = words ? v : k === 'water' ? Math.min(max, Math.max(.5, Math.round(n * 2) / 2)) : Math.min(max, Math.round(n) || 1);
+    if (parts(k) && log[at]) { (log[at].c ??= {})[k] = was; log[at].h = log[at].h.filter(x => x !== k).concat(was >= parts(k) ? [k] : []); save(); }
+  }
   el.value = goals[k]; write('today.goals', goals); draw();
-}
-// Top 3: write the tasks, tick them off. The tile fills by itself when every task written is done.
-function tasks() {
-  const t = log[at]?.t || [];
-  sheet(`<h2>Top 3</h2>${[0, 1, 2].map(i => `<div class="task"><button role="checkbox" aria-checked="${!!t[i]?.d}" aria-label="Task ${i + 1} done" onclick="task(${i}, true)">${icon('check')}</button><input maxlength="60" enterkeyhint="done" aria-label="Task ${i + 1}" placeholder="${i + 1}" onchange="task(${i})" onkeydown="event.key === 'Enter' && this.blur()"></div>`).join('')}`);
-  document.querySelectorAll('.task input').forEach((el, i) => el.value = t[i]?.n || '');
-}
-function task(i, flip) {
-  const e = entry(), n = document.querySelectorAll('.task input')[i].value.trim(), t = e.t ??= [{}, {}, {}], b = document.querySelectorAll('.task button')[i];
-  t[i] = { n, d: !!n && (flip ? !t[i].d : !!t[i].d) };
-  const set = t.filter(x => x.n), all = set.length && set.every(x => x.d);
-  e.h = e.h.filter(x => x !== 'top').concat(all ? ['top'] : []);
-  b.setAttribute('aria-checked', t[i].d); if (flip && !n) document.querySelectorAll('.task input')[i].focus();
-  save(); draw();
 }
 function finish(w) {
   const e = entry(); e.w = w;
@@ -166,21 +149,19 @@ function moves(w) {
     + (open && (swapped || w !== BOX) ? `<div class="act"><button class="start quiet" onclick="${swapped ? 'swap()' : `$('sheet').close(); finish(BOX)`}">${swapped ? 'Back to plan' : 'I boxed instead'}</button></div>` : ''));
 }
 function line(id) {
-  const e = log[at] || {}, set = (e.t || []).filter(x => x.n), next = set.find(x => !x.d);
-  if (id === 'top') return next ? next.n : set.length ? `${set.length} of ${set.length} finished` : 'Write three. Finish three.';
-  return { early: `Out of bed by ${goals.up.replace(/^0/, '')}`, clean: goals.food, water: `${goals.water} litres, 500 ml at a time`, read: `${goals.read} minutes, no scrolling`, pray: `${goals.pray} minutes, phone away` }[id] || e.n?.[id] || ASK[id];
+  return { early: `Out of bed by ${goals.up.replace(/^0/, '')}`, pray: `Pray ${goals.pray} minutes. Read 1 chapter.`, work: `Stay calm. ${goals.work} focus block${goals.work > 1 ? 's' : ''}, 50 min.`, clean: goals.food, water: `${goals.water} litres, 500 ml at a time`, read: 'One full article, start to finish', scroll: 'No YouTube feed. No Shorts.' }[id];
 }
 function draw() {
   const d = dateOf(at), mon = monday(at);
   $('date').textContent = `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}`;
   $('weekday').textContent = d.toLocaleDateString(undefined, { weekday: 'long' });
-  $('score').textContent = `${HABITS.filter(h => has(h[0])).length}/${HABITS.length}`;
+  $('score').textContent = `${ticked(at)}/${HABITS.length}`;
   $('week').innerHTML = [0, 1, 2, 3, 4, 5, 6].map(n => { const k = plus(mon, n); return `<button class="${shade(k)}" ${k === at ? 'aria-current="date"' : ''} ${k > today ? 'disabled' : ''} aria-label="${speak(k)}" onclick="at = '${k}'; draw()">${'MTWTFSS'[n]}${k === at ? '<svg class="ring" viewBox="0 0 60 60" preserveAspectRatio="none"><path pathLength="1" d="M44 9C28 1 5 8 4 29c-1 20 18 27 33 24 17-3 23-19 17-32C49 9 32 4 17 9"/></svg>' : ''}</button>`; }).join('');
   $('panel').innerHTML = panel();
   $('panel').className = PLAN[workoutFor(at)] ? '' : 'off';
-  const y = plus(at, -1), slipped = at === today && log[y]?.h?.length;                       // a habit missed yesterday is pointed out today
+  const y = plus(at, -1), slipped = at === today && log[y]?.h?.length;                       // a habit you keep but missed yesterday is pointed out today
   HABITS.forEach(([id], i) => {
-    const r = $('habits').children[i], b = r.firstElementChild, on = has(id), n = parts(id), c = count(id), miss = slipped && !on && !log[y].h.includes(id);
+    const r = $('habits').children[i], b = r.firstElementChild, on = has(id), n = parts(id), c = count(id), miss = slipped && !on && !log[y].h.includes(id) && Object.keys(log).some(d => d < y && log[d].h?.includes(id));
     b.setAttribute('aria-checked', on); r.classList.toggle('miss', !!miss);
     r.querySelector('small').textContent = line(id);
     r.querySelector('em').textContent = `0${i + 1}${miss ? ' Missed yesterday' : ''}`;
@@ -192,7 +173,7 @@ function progress() {
   const n = weekFor(today), start = plus(monday(today), -7 * (Math.min(n, 13) - 1)), done = Object.keys(log).filter(did);
   $('weekNo').textContent = n;
   $('grid').innerHTML = Array.from({ length: 91 }, (_, i) => { const k = plus(start, i); return `<button class="${shade(k)} ${k === today ? 'now' : ''}" ${k > today ? 'disabled' : ''} aria-label="${speak(k)}" onclick="openDay('${k}')"></button>`; }).join('');
-  const span = Math.min(7, first() ? days(Object.keys(log).sort()[0], today) + 1 : 1), ticks = Array.from({ length: span }, (_, i) => log[plus(today, -i)]?.h?.length || 0).reduce((a, b) => a + b, 0);
+  const span = Math.min(7, first() ? days(Object.keys(log).sort()[0], today) + 1 : 1), ticks = Array.from({ length: span }, (_, i) => i ? Math.min(log[plus(today, -i)]?.h?.length || 0, HABITS.length) : ticked(today)).reduce((a, b) => a + b, 0);
   const inWeek = done.filter(k => k >= monday(today)).length;
   $('stats').innerHTML = `<div><b>${inWeek}/5</b><span>This week</span></div><div><b>${done.length}</b><span>Workouts</span></div><div><b>${Math.round(100 * ticks / span / HABITS.length)}%</b><span>Habits, 7 days</span></div>`;
   if ($('checks').contains(document.activeElement)) return;
