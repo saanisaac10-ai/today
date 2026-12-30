@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Forge</title>
-<meta name="theme-color" content="#1F1D1D">
+<meta name="theme-color" content="#0B0B0D">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Forge">
@@ -15,15 +15,16 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600&amp;family=Quantico:wght@700&amp;family=Share+Tech+Mono&amp;display=swap" crossorigin>
-<link rel="stylesheet" href="style.css?9">
+<link rel="stylesheet" href="style.css?10">
 </head>
 <body>
 <main id="home">
-  <header><svg class="logo" viewBox="0 0 297 280" role="img" aria-label="Forge"><path d="M0 0H72V60H45L0 15ZM99.500 0H165.500V280H99.500ZM193 0H297V60H193ZM193 117H264V176H193Z"/></svg><h1 id="date"></h1><p id="weekday"></p><span id="score" aria-label="Habits done"></span></header>
+  <header><svg class="logo" viewBox="0 0 600 232" role="img" aria-label="Forge"><path fill-rule="evenodd" d="M0 40H166V70H124V92H156V120H124V172Q102 154 80 172Q84 78 0 40ZM190 40H250V196Q234 170 212 188Q198 166 176 178V54ZM206 72V140L222 146V72ZM258 46Q276 34 284 0L291 32H311L318 0Q326 34 344 46V110L328 122L344 202Q328 194 316 214L294 130V232Q286 204 258 194ZM290 70V98H314V70ZM352 40H426V72H384V146H398V122H390V98H426V182Q410 164 392 188Q372 172 352 198ZM434 40H600Q560 52 541 70H476V92H530Q523 104 521 118H476V140H518Q515 156 517 174Q496 156 476 178Q456 160 434 184Z"/></svg><h1 id="date"></h1><p id="weekday"></p><span id="score" aria-label="Habits done"></span></header>
   <nav id="week" aria-label="This week"></nav>
-  <p id="fixed" hidden><span>Fix today</span><b></b></p>
+  <p id="words"><span></span><small></small></p>
+  <button id="now" onclick="day()"><span><b id="doing"></b><small id="until"></small></span><span id="bar"></span></button>
   <section id="panel" aria-label="Workout"></section>
-  <div class="list"><section id="habits" aria-label="Habits"></section><label class="fix"><span>Tonight</span><input id="fix" maxlength="70" enterkeyhint="done" placeholder="Tomorrow I’ll fix…" oninput="fix(this.value)" onkeydown="event.key === 'Enter' && this.blur()"></label><button id="standard" onclick="standard()">Set your standard</button></div>
+  <div class="list"><section id="hours" class="hours" aria-label="Routine" hidden></section><section id="habits" aria-label="Habits"></section><button id="standard" onclick="standard()">Set your standard</button></div>
 </main>
 <main id="progress" hidden>
   <header><h1>Week <span id="weekNo"></span></h1><p id="of">of 13</p></header>
@@ -49,11 +50,12 @@
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M18 6l-8 6 8 6zM6 6v12"/></symbol>
   <symbol id="i-skip" viewBox="0 0 24 24"><path d="M6 6l8 6-8 6zM18 6v12"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5l11 7-11 7z"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8.5 6v12M15.5 6v12" stroke-width="3.4"/></symbol>
 </defs></svg>
-<script src="app.js?9"></script>
+<script src="app.js?10"></script>
 </body>
 </html>
