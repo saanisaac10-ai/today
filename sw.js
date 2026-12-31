@@ -1,6 +1,6 @@
 // For each new version, raise the number here (three times) and in index.html (twice).
 // Works without a connection: newest version when online, saved copy when not. The fonts are saved too.
-const CACHE = 'today-11', FILES = ['./', 'style.css?11', 'app.js?11', 'manifest.webmanifest?11', 'forge-180.png', 'forge-512.png'];
+const CACHE = 'today-12', FILES = ['./', 'style.css?12', 'app.js?12', 'manifest.webmanifest?12', 'forge-gold-180.png', 'forge-gold-512.png'];
 const FONT = 'https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600&family=Quantico:wght@700&family=Share+Tech+Mono&display=swap';
 async function font(c) {
   const r = await fetch(FONT); if (!r.ok) return;
